@@ -1,282 +1,158 @@
-# PLAN OF ACTION: Step 3 - Frontend Scraper (Chrome Extension)
+# PLAN OF ACTION: Google Custom Search API Integration
 
 ## Overview
 
-Build a Chrome Extension (Manifest V3) using React + Vite + TypeScript that:
-1. Detects when user is on a job posting page (Greenhouse, Lever)
-2. Scrapes company name and job title using a "Selector Map" pattern
-3. Sends data to backend and displays results in a popup with 3 tabs
+Replace mock contact data with real LinkedIn profile searches using Google Custom Search JSON API.
 
 ---
 
-## Project Structure
+## What We're Building
 
-```
-frontend/
-├── public/
-│   └── manifest.json         # Chrome Extension config (Manifest V3)
-├── src/
-│   ├── content/
-│   │   └── content.ts        # Content script - runs on job pages
-│   ├── popup/
-│   │   ├── Popup.tsx         # Main popup component
-│   │   ├── components/
-│   │   │   ├── TabView.tsx   # Alumni/Recruiters/CommonGround tabs
-│   │   │   └── ContactCard.tsx  # Single contact display
-│   │   └── main.tsx          # Popup entry point
-│   ├── background/
-│   │   └── background.ts     # Service worker (future use)
-│   ├── lib/
-│   │   ├── api.ts            # Backend API calls
-│   │   └── selectors.ts      # Selector Map for scraping
-│   └── types/
-│       └── index.ts          # Shared TypeScript types
-├── index.html                # Popup HTML
-├── vite.config.ts
-├── tailwind.config.js
-├── tsconfig.json
-└── package.json
-```
-
----
-
-## Key Components
-
-### 1. Manifest V3 (`manifest.json`)
-
-```json
-{
-  "manifest_version": 3,
-  "name": "Trace - Headhunting Assistant",
-  "version": "1.0.0",
-  "permissions": ["activeTab", "storage", "scripting"],
-  "host_permissions": [
-    "<all_urls>",
-    "http://localhost:8080/*"
-  ],
-  "action": {
-    "default_popup": "index.html"
-  }
-}
-```
-
-**Note:** We use `<all_urls>` so the extension works on ANY job site. The content script runs on-demand when popup opens (not automatically on every page).
-
----
-
-### 2. Hybrid Scraping Strategy (`lib/selectors.ts`)
-
-**Problem:** We can't predict every job site a user might visit.
-
-**Solution:** Use a 2-tier approach:
-
-#### Tier 1: Known Sites (Auto-scrape)
-
-Selector map for popular job boards:
-
-```typescript
-const SELECTORS: SelectorMap = {
-  "boards.greenhouse.io": { company: ".company-name", jobTitle: ".job-title" },
-  "jobs.lever.co": { company: ".company-header", jobTitle: ".posting-headline h2" },
-  "myworkdayjobs.com": { company: ".css-...", jobTitle: ".css-..." },
-  "linkedin.com": { company: ".company-name", jobTitle: ".job-title" },
-  // Easy to add more sites over time
-};
-```
-
-#### Tier 2: Unknown Sites (Manual Input Fallback)
-
-If site isn't in the map, show input fields in popup:
-
-```
-┌──────────────────────────────────┐
-│  📝 We couldn't detect this job  │
-│                                  │
-│  Company: [_______________]      │
-│  Job Title: [_______________]    │
-│                                  │
-│  [Search Contacts]               │
-└──────────────────────────────────┘
-```
-
-**Why this approach?**
-- ✅ **Works on ANY site** - manual fallback always available
-- ✅ **Great UX on known sites** - auto-fill, no typing
-- ✅ **Extensible** - add new sites to selector map over time
-- ✅ **User can override** - even on known sites, can edit if wrong
-
----
-
-### 3. Content Script (`content/content.ts`)
-
-Runs when popup requests data:
-
-```typescript
-// 1. Detect current site
-const domain = window.location.hostname;
-
-// 2. Check if we have selectors for this site
-const selectors = SELECTORS[domain];
-
-if (selectors) {
-  // Known site - auto-scrape
-  const company = document.querySelector(selectors.company)?.textContent?.trim();
-  const jobTitle = document.querySelector(selectors.jobTitle)?.textContent?.trim();
-  return { company, jobTitle, autoDetected: true };
-} else {
-  // Unknown site - return null, popup will show manual input
-  return { company: null, jobTitle: null, autoDetected: false };
-}
-```
-
----
-
-### 4. Popup UI (`popup/Popup.tsx`)
-
-**State 1: Known site → Auto-search immediately!**
-```
-┌──────────────────────────────────┐
-│  🔍 Trace - Shopify              │
-│  Backend Intern                  │
-├──────────────────────────────────┤
-│  ⏳ Loading contacts...          │  ← API call starts automatically
-└──────────────────────────────────┘
-
-        ↓ (after ~200ms)
-
-┌──────────────────────────────────┐
-│  🔍 Trace - Shopify              │
-│  Backend Intern                  │
-├──────────────────────────────────┤
-│ [Alumni] [Recruiters] [Common]   │
-├──────────────────────────────────┤
-│ │ 👤 Sarah Chen                │ │
-│ │    Software Engineer         │ │
-│ │    [View LinkedIn]           │ │
-└──────────────────────────────────┘
-```
-
-**State 2: Unknown site → Manual input required**
-```
-┌──────────────────────────────────┐
-│  🔍 Trace                        │
-├──────────────────────────────────┤
-│  Company: [_______________]      │
-│  Job Title: [_______________]    │
-│                                  │
-│  [Search Contacts]               │
-├──────────────────────────────────┤
-│  ℹ️ We couldn't detect this job │
-│     Enter details manually       │
-└──────────────────────────────────┘
-```
-
-**Key UX features:**
-- **Known sites:** Auto-search on popup open (no clicks needed!)
-- **Unknown sites:** Manual input with search button
-- Clean, minimal UI - just show what's needed
-
----
-
-## Tech Stack
-
-| Tool | Purpose |
-|------|---------|
-| **Vite** | Fast build tool, good Chrome extension support |
-| **React 18** | UI components |
-| **TypeScript** | Type safety |
-| **Tailwind CSS** | Styling |
-| **shadcn/ui** | Pre-built accessible components |
-| **@crxjs/vite-plugin** | Vite plugin for Chrome extensions |
-
----
-
-## Backend CORS Update
-
-Before the extension can talk to the backend, we need to add CORS middleware. I'll add this to `main.go`:
-
+Currently, our backend returns **fake contacts**:
 ```go
-import "github.com/gin-contrib/cors"
+return []models.Contact{
+    { Name: "Sarah Chen", Role: "Software Engineer", ... },  // FAKE
+}
+```
 
-// In main():
-router.Use(cors.New(cors.Config{
-    AllowOrigins: []string{"chrome-extension://*"},
-    AllowMethods: []string{"GET", "POST"},
-    AllowHeaders: []string{"Content-Type"},
-}))
+After this step, we'll return **real LinkedIn profiles** found via Google:
+```go
+// Search: "site:linkedin.com/in software engineer Shopify"
+return []models.Contact{
+    { Name: "John Smith", Role: "Software Engineer at Shopify", LinkedInURL: "linkedin.com/in/johnsmith" },  // REAL
+}
 ```
 
 ---
 
-## Data Flow
+## How Google Custom Search Works
+
+1. **Create a Programmable Search Engine** (free)
+   - Restricted to `linkedin.com/in/*`
+   
+2. **Get API Key** from Google Cloud Console
+
+3. **Make API calls:**
+   ```
+   GET https://www.googleapis.com/customsearch/v1
+     ?key=YOUR_API_KEY
+     &cx=YOUR_SEARCH_ENGINE_ID
+     &q=site:linkedin.com/in software engineer Shopify
+   ```
+
+4. **Parse results** → Extract name, role, LinkedIn URL
+
+---
+
+## Search Queries for Each Category
+
+| Category | Search Query |
+|----------|--------------|
+| **Alumni** | `site:linkedin.com/in "UCLA" "Shopify"` |
+| **Recruiters** | `site:linkedin.com/in recruiter OR "talent acquisition" "Shopify"` |
+| **Common Ground** | `site:linkedin.com/in "Shopify" "powerlifting" OR "open source"` |
+
+---
+
+## New Files to Create
 
 ```
-User visits ANY job page
-              ↓
-User clicks extension icon → Popup opens
-              ↓
-Popup runs content script on current page
-              ↓
-        ┌─────────────────────┬─────────────────────┐
-        │ Known site?         │ Unknown site?       │
-        ↓                     ↓                     │
-   Auto-scrape data       Show manual input form    │
-        ↓                     ↓                     │
-   AUTO-SEARCH immediately    User types & clicks   │
-        ↓                     "Search Contacts"     │
-        └──────────┬──────────┘                     │
-                   ↓                                │
-      POST /api/search → Backend                    │
-                   ↓                                │
-      Display results in 3 tabs                     │
+backend/
+├── internal/
+│   ├── services/
+│   │   ├── search_manager.go    # UPDATE: Use real API
+│   │   └── google_search.go     # NEW: Google API client
+│   └── config/
+│       └── config.go            # NEW: Load API keys from env
+└── .env                         # UPDATE: Add Google API keys
 ```
 
-**Known sites = Zero clicks!** Open popup → see contacts instantly.
+---
+
+## Changes Summary
+
+### 1. Create Google Search Client (`google_search.go`)
+- Function: `SearchLinkedIn(query string) → []SearchResult`
+- Makes HTTP request to Google Custom Search API
+- Parses JSON response
+- Returns structured results
+
+### 2. Update Search Manager (`search_manager.go`)
+- Replace mock data with real Google API calls
+- Build search queries for each category:
+  - Alumni: Include user's school
+  - Recruiters: Search for recruiter/talent roles
+  - Common Ground: Search for shared interests
+
+### 3. Add Configuration (`config.go`)
+- Load `GOOGLE_API_KEY` from environment
+- Load `GOOGLE_SEARCH_ENGINE_ID` from environment
+
+### 4. Update `.env`
+```env
+DATABASE_URL=...
+GOOGLE_API_KEY=your_api_key_here
+GOOGLE_SEARCH_ENGINE_ID=your_cx_here
+```
+
+---
+
+## API Rate Limits & Costs
+
+| Plan | Queries/Day | Cost |
+|------|-------------|------|
+| Free | 100 | $0 |
+| Paid | 10,000+ | $5 per 1,000 queries |
+
+**For MVP:** Free tier (100/day) is enough for testing.
+
+---
+
+## Setup Instructions (You'll Need to Do)
+
+### Step 1: Create Programmable Search Engine
+1. Go to: https://programmablesearchengine.google.com/
+2. Click "Add" to create new search engine
+3. Sites to search: `linkedin.com/in/*`
+4. Name: "Trace LinkedIn Search"
+5. Copy the **Search Engine ID** (cx)
+
+### Step 2: Get API Key
+1. Go to: https://console.cloud.google.com/
+2. Create new project (or use existing)
+3. Enable "Custom Search API"
+4. Create credentials → API Key
+5. Copy the **API Key**
+
+### Step 3: Add to `.env`
+```env
+GOOGLE_API_KEY=AIza...
+GOOGLE_SEARCH_ENGINE_ID=a1b2c3...
+```
 
 ---
 
 ## Deliverables
 
-After approval, I will guide you through creating:
+After approval, I will:
 
-1. Initialize Vite + React + TypeScript project
-2. Configure Tailwind CSS
-3. Set up Chrome extension manifest
-4. Create Selector Map (`lib/selectors.ts`)
-5. Create Content Script (`content/content.ts`)
-6. Create Popup UI with tabs
-7. Add CORS to backend
-8. Test end-to-end
-
----
-
-## How to Test
-
-1. Build extension: `npm run build`
-2. Go to `chrome://extensions`
-3. Enable "Developer mode"
-4. Click "Load unpacked" → select `frontend/dist`
-5. Visit a Greenhouse job page
-6. Click extension icon → see contacts!
+1. Create `internal/config/config.go` - Load env vars
+2. Create `internal/services/google_search.go` - API client
+3. Update `internal/services/search_manager.go` - Use real searches
+4. Update `.env.example` with new variables
 
 ---
 
 ## Trade-offs
 
-1. **@crxjs/vite-plugin vs manual setup**
-   - *Chosen:* Plugin - handles manifest generation, HMR in development
-   - *Trade-off:* Extra dependency, but saves significant config time
-
-2. **Content script vs popup-only scraping**
-   - *Chosen:* Content script - runs automatically when page loads
-   - *Trade-off:* Slightly more complex, but better UX (data ready when popup opens)
-
-3. **Tailwind + shadcn vs plain CSS**
-   - *Chosen:* Tailwind + shadcn - fast development, consistent design
-   - *Trade-off:* Larger bundle size, but acceptable for extension
+| Decision | Reasoning |
+|----------|-----------|
+| **Google CSE vs LinkedIn API** | LinkedIn API requires partnership approval. Google CSE works immediately. |
+| **100 free queries/day** | Enough for MVP testing. Cache reduces API calls. |
+| **Simple query strings** | Complex boolean queries may not work well with free tier. |
 
 ---
 
 ## Do you approve this plan?
 
-Please reply **"Yes"** to proceed with implementation, or provide feedback for adjustments.
+Reply **"Yes"** to proceed, or provide feedback.

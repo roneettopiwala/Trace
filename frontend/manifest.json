@@ -1,0 +1,11 @@
+{
+    "manifest_version": 3,
+    "name": "Trace - Headhunting Assistant",
+    "version": "1.0.0",
+    "description": "Find contacts for cold emailing when applying to jobs",
+    "permissions": ["activeTab", "storage", "scripting"],
+    "host_permissions": ["<all_urls>"],
+    "action": {
+      "default_popup": "index.html"
+    }
+  }

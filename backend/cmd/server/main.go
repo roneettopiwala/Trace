@@ -10,6 +10,8 @@ import (
 	"github.com/trace/backend/internal/database"
 	"github.com/trace/backend/internal/models"
 	repository "github.com/trace/backend/internal/repo"
+	"github.com/gin-contrib/cors"
+
 )
 
 func main() {
@@ -32,6 +34,13 @@ func main() {
 
 	// Setup Gin router
 	router := gin.Default()
+
+
+	router.Use(cors.New(cors.Config{
+		AllowOrigins:     []string{"*"},
+		AllowMethods:     []string{"GET", "POST"},
+		AllowHeaders:     []string{"Content-Type"},
+	}))
 
 	// API routes
 	api := router.Group("/api")
