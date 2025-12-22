@@ -1,8 +1,8 @@
 package services
 
 import (
+	"fmt"
 	"sync"
-	"time"
 
 	"github.com/trace/backend/internal/models"
 	repository "github.com/trace/backend/internal/repo" 
@@ -12,13 +12,18 @@ import (
 type SearchManager struct {
 
 	cache *repository.CacheRepository
-	// Future: Add API clients, cache, etc.
+
+	googleClient *GoogleSearchClient
 }
 
 // NewSearchManager creates a new SearchManager instance
-func NewSearchManager(cache *repository.CacheRepository) *SearchManager {
-	return &SearchManager{cache: cache}
+func NewSearchManager(cache *repository.CacheRepository, googleClient *GoogleSearchClient) *SearchManager {
+	return &SearchManager{
+		cache:        cache,
+		googleClient: googleClient,
+	}
 }
+
 
 // Search runs all 3 search queries in parallel and returns combined results
 func (sm *SearchManager) Search(req models.SearchRequest) models.SearchResponse {
@@ -64,95 +69,72 @@ func (sm *SearchManager) Search(req models.SearchRequest) models.SearchResponse 
 }
 
 // searchAlumni finds school alumni at the target company
-// TODO: Replace with real Google Custom Search API call
 func (sm *SearchManager) searchAlumni(company, school string) []models.Contact {
-
-
-
+	// Check cache first
 	if cached, found := sm.cache.GetCache(company, "alumni"); found {
 		return cached
 	}
-	// Simulate API latency
-	time.Sleep(200 * time.Millisecond)
 
-	// Mock data - will be replaced with real API calls
-	contacts := []models.Contact{
-		{
-			Name:        "Sarah Chen",
-			Role:        "Software Engineer",
-			LinkedInURL: "https://linkedin.com/in/sarahchen",
-		},
-		{
-			Name:        "James Wilson",
-			Role:        "Product Manager",
-			LinkedInURL: "https://linkedin.com/in/jameswilson",
-		},
+	// Build search query
+	query := fmt.Sprintf(`site:linkedin.com/in "%s" "%s"`, school, company)
+	if school == "" {
+		query = fmt.Sprintf(`site:linkedin.com/in "%s"`, company)
 	}
 
+	// Call Google API
+	contacts, err := sm.googleClient.SearchLinkedIn(query)
+	if err != nil {
+		return []models.Contact{} // Return empty on error
+	}
+
+	// Save to cache
 	sm.cache.SetCache(company, "alumni", contacts)
 
 	return contacts
 }
 
-// searchRecruiters finds recruiters and talent acquisition at the company
-// TODO: Replace with real Google Custom Search API call
-func (sm *SearchManager) searchRecruiters(company string) []models.Contact {
 
+// searchRecruiters finds recruiters and talent acquisition at the company
+func (sm *SearchManager) searchRecruiters(company string) []models.Contact {
+	// Check cache first
 	if cached, found := sm.cache.GetCache(company, "recruiters"); found {
 		return cached
 	}
-	// Simulate API latency
-	time.Sleep(200 * time.Millisecond)
 
-	// Mock data
-	contacts := []models.Contact{
-		{
-			Name:        "Mike Johnson",
-			Role:        "Talent Acquisition",
-			LinkedInURL: "https://linkedin.com/in/mikejohnson",
-		},
-		{
-			Name:        "Emily Davis",
-			Role:        "Technical Recruiter",
-			LinkedInURL: "https://linkedin.com/in/emilydavis",
-		},
+	// Build search query
+	query := fmt.Sprintf(`site:linkedin.com/in recruiter OR "talent acquisition" "%s"`, company)
+
+	// Call Google API
+	contacts, err := sm.googleClient.SearchLinkedIn(query)
+	if err != nil {
+		return []models.Contact{}
 	}
 
+	// Save to cache
 	sm.cache.SetCache(company, "recruiters", contacts)
-	
 
 	return contacts
 }
 
-// searchCommonGround finds people with shared interests/background
-// TODO: Replace with real Google Custom Search API call
+// searchCommonGround finds people with shared interests at the company
 func (sm *SearchManager) searchCommonGround(company string) []models.Contact {
-
+	// Check cache first
 	if cached, found := sm.cache.GetCache(company, "common_ground"); found {
 		return cached
 	}
-	// Simulate API latency
-	time.Sleep(200 * time.Millisecond)
 
-	// Mock data - includes MatchReason for shared interests
-	contacts := []models.Contact{
-		{
-			Name:        "David Park",
-			Role:        "Senior Developer",
-			LinkedInURL: "https://linkedin.com/in/davidpark",
-			MatchReason: "Powerlifting enthusiast",
-		},
-		{
-			Name:        "Lisa Wang",
-			Role:        "Engineering Manager",
-			LinkedInURL: "https://linkedin.com/in/lisawang",
-			MatchReason: "Open source contributor",
-		},
+	// Build search query (searching for common interests)
+	query := fmt.Sprintf(`site:linkedin.com/in "%s"`, company)
+
+	// Call Google API
+	contacts, err := sm.googleClient.SearchLinkedIn(query)
+	if err != nil {
+		return []models.Contact{}
 	}
 
+	// Save to cache
 	sm.cache.SetCache(company, "common_ground", contacts)
 
 	return contacts
-
 }
 

@@ -4,14 +4,14 @@ import (
 	"log"
 	"os"
 
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
-	"github.com/trace/backend/internal/handlers"
-	"github.com/trace/backend/internal/services"
+	"github.com/trace/backend/internal/config"
 	"github.com/trace/backend/internal/database"
+	"github.com/trace/backend/internal/handlers"
 	"github.com/trace/backend/internal/models"
 	repository "github.com/trace/backend/internal/repo"
-	"github.com/gin-contrib/cors"
-
+	"github.com/trace/backend/internal/services"
 )
 
 func main() {
@@ -29,7 +29,12 @@ func main() {
 
 	// Initialize dependencies
 	cacheRepo := repository.NewCacheRepository(db)
-	searchManager := services.NewSearchManager(cacheRepo)
+	// Load config
+	cfg := config.Load()
+	// Create Google search client
+	googleClient := services.NewGoogleSearchClient(cfg.GoogleAPIKey, cfg.GoogleSearchEngineID)
+	// Create search manager with both dependencies
+	searchManager := services.NewSearchManager(cacheRepo, googleClient)
 	searchHandler := handlers.NewSearchHandler(searchManager)
 
 	// Setup Gin router
