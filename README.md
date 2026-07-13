@@ -13,6 +13,11 @@ Trace takes your resume, the company you're applying to, and the job title — t
 3. **Draft Emails** — Claude writes a personalized cold email for each person you select, using your actual skills and experience — not a generic template
 4. **Send** — Copy each draft and send it from your own inbox
 
+
+
+https://github.com/user-attachments/assets/14af111d-5689-43db-b145-efaf8a0f7249
+
+
 ---
 
 ## Tech Stack
