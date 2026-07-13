@@ -1,2 +1,10 @@
 PLAN_OF_ACTION.md
 
+
+# Secrets
+backend/.env
+frontend/.env.local
+
+# Build artifacts
+frontend/dist
+frontend/node_modules

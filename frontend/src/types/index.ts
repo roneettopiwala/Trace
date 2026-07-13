@@ -1,30 +1,34 @@
-
-//contact returned from backend
+export interface ResumeData {
+  name: string;
+  email: string;
+  school: string;
+  skills: string[];
+  experience_summary: string;
+  years_experience: number;
+}
 
 export interface Contact {
-    name: string;
-    role: string;
-    linkedin_url: string;
-    match_reason?: string;
-
+  name: string;
+  title: string;
+  email: string;
+  linkedin_url: string;
+  company: string;
+  category: 'recruiter' | 'hiring_manager' | string;
 }
-// Response from /api/search
-export interface SearchResponse {
-    alumni: Contact[];
-    recruiters: Contact[];
-    common_ground: Contact[];
-  }
 
- // Request to /api/search
-export interface SearchRequest {
-    company: string;
-    job_title: string;
-    user_school?: string;
-  } 
+export interface AnalyzeResponse {
+  resume: ResumeData;
+  contacts: Contact[];
+}
 
-// Job data scraped from page
-export interface JobData {
-    company: string | null;
-    jobTitle: string | null;
-    autoDetected: boolean;
-  }
+export interface EmailDraft {
+  contact: Contact;
+  subject: string;
+  body: string;
+}
+
+export interface GenerateEmailsResponse {
+  emails: EmailDraft[];
+}
+
+export type Step = 'input' | 'contacts' | 'emails';

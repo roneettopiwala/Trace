@@ -1,28 +1,26 @@
 package config
 
-
-import(
+import (
 	"os"
 
 	"github.com/joho/godotenv"
 )
 
-
 type Config struct {
-	DatabaseURL           string
-	GoogleAPIKey          string
-	GoogleSearchEngineID  string
-	Port                  string
+	DatabaseURL  string
+	ClaudeAPIKey string
+	ExaAPIKey    string
+	Port         string
 }
 
 func Load() *Config {
 	godotenv.Load()
 
 	return &Config{
-		DatabaseURL:          os.Getenv("DATABASE_URL"),
-		GoogleAPIKey:         os.Getenv("GOOGLE_API_KEY"),
-		GoogleSearchEngineID: os.Getenv("GOOGLE_SEARCH_ENGINE_ID"),
-		Port:                 getEnvOrDefault("PORT", "8080"),
+		DatabaseURL:  os.Getenv("DATABASE_URL"),
+		ClaudeAPIKey: os.Getenv("CLAUDE_API_KEY"),
+		ExaAPIKey:    os.Getenv("EXA_API_KEY"),
+		Port:         getEnvOrDefault("PORT", "8080"),
 	}
 }
 
