@@ -144,24 +144,6 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173).
 
----
-
-## Deploying
-
-### Backend → Railway
-1. Create a new project at [railway.app](https://railway.app)
-2. Connect your GitHub repo, set root directory to `backend`
-3. Add the same environment variables from your `.env`
-4. Railway auto-detects Go and deploys
-
-### Frontend → Vercel
-1. Import your repo at [vercel.com](https://vercel.com)
-2. Set root directory to `frontend`
-3. Add environment variable:
-   ```
-   VITE_API_URL=https://your-backend.up.railway.app
-   ```
-4. Deploy — Vercel auto-detects Vite
 
 ---
 
